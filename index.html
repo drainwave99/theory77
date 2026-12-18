@@ -286,18 +286,24 @@ let iosUnlocked=false;function iosAudio(){if(iosUnlocked)return;iosUnlocked=true
  try{const a=new Audio("data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAAAA");a.setAttribute("playsinline","");a.loop=false;a.play().catch(()=>{})}catch(_){}}
 addEventListener("touchend",iosAudio,{once:false,passive:true});addEventListener("pointerdown",iosAudio,{passive:true});
 function audio(){iosAudio();if(!AC){AC=new (window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.5;const comp=AC.createDynamicsCompressor();master.connect(comp);comp.connect(AC.destination);loadGrand(AC)}if(AC.state==="suspended")AC.resume();return AC}
-function noteOn(m,vel=.7,when=0,dur=0){const ac=audio();const t0=ac.currentTime+when;const gv=grandNote(m,vel,t0,dur);if(gv)return gv;const f=440*Math.pow(2,(m-69)/12);
+function noteOn(m,vel=.7,when=0,dur=0){const ac=audio();const t0=ac.currentTime+when;const gv=grandNote(m,vel,t0,dur);if(gv){gv.t0=t0;return gv}const f=440*Math.pow(2,(m-69)/12);
  const g=ac.createGain();g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(.22*vel,t0+.008);g.gain.exponentialRampToValueAtTime(.09*vel,t0+.5);
  const lp=ac.createBiquadFilter();lp.type="lowpass";lp.frequency.value=Math.min(9000,f*7);lp.Q.value=.4;
  const o1=ac.createOscillator();o1.type="triangle";o1.frequency.value=f;const o2=ac.createOscillator();o2.type="sine";o2.frequency.value=f*2;const g2=ac.createGain();g2.gain.value=.25;
  o1.connect(lp);o2.connect(g2);g2.connect(lp);lp.connect(g);g.connect(master);o1.start(t0);o2.start(t0);
- const v={g,o:[o1,o2]};if(dur>0){noteOffV(v,t0+dur)}return v}
-function noteOffV(v,at){const ac=audio();at=Math.max(at||ac.currentTime,ac.currentTime);v.g.gain.cancelScheduledValues(at);v.g.gain.setValueAtTime(Math.max(.0001,v.g.gain.value),at);const r=v.rel||.35;v.g.gain.setTargetAtTime(.0001,at,r/6.9);v.o.forEach(o=>o.stop(at+r+.05))}
+ const v={g,o:[o1,o2],t0};if(dur>0){noteOffV(v,t0+dur)}return v}
+function noteOffV(v,at){const ac=audio();at=Math.max(at||ac.currentTime,ac.currentTime,v.t0||0);v.g.gain.cancelScheduledValues(at);v.g.gain.setValueAtTime(Math.max(.0001,v.g.gain.value),at);const r=v.rel||.35;v.g.gain.setTargetAtTime(.0001,at,r/6.9);v.o.forEach(o=>o.stop(at+r+.05))}
 // ---------------------------------------------------------------- input (touch piano, computer keys, Web MIDI)
 const held=new Set();const listeners=[];let lastOn=[];
-function press(m){if(held.has(m))return;held.add(m);voices.set(m,noteOn(m));lastOn.push(m);if(lastOn.length>16)lastOn.shift();drawPiano();listeners.forEach(f=>f("on",m));showHeld()}
+// s44: the sound first; the piano and the "you are playing" line are drawn once per frame (on a phone, drawing after
+// every finger delayed the next finger's note)
+let drawQ=0;function redrawSoon(){if(drawQ)return;drawQ=requestAnimationFrame(()=>{drawQ=0;drawPiano();showHeld()})}
+// s44: fingers that land together sound together. Android hands the app each finger a few ms apart; a touch note starts
+// 25 ms ahead, and any finger that arrives before that moment joins it.
+let chordT0=0;function touchWhen(){const ac=audio(),t=ac.currentTime;if(chordT0>t)return chordT0-t;chordT0=t+.025;return .025}
+function press(m,when=0){if(held.has(m))return;held.add(m);voices.set(m,noteOn(m,.7,when));lastOn.push(m);if(lastOn.length>16)lastOn.shift();listeners.forEach(f=>f("on",m));redrawSoon()}
 const recent=new Map();   // s41: note -> when it was let go (a chord still counts for a moment)
-function release(m){if(!held.has(m))return;held.delete(m);recent.set(m,performance.now());const v=voices.get(m);if(v)noteOffV(v);voices.delete(m);drawPiano();listeners.forEach(f=>f("off",m));showHeld()}
+function release(m){if(!held.has(m))return;held.delete(m);recent.set(m,performance.now());const v=voices.get(m);if(v)noteOffV(v);voices.delete(m);listeners.forEach(f=>f("off",m));redrawSoon()}
 function showHeld(){const a=[...held].sort((x,y)=>x-y);document.getElementById("held").textContent=a.length?a.map(nn).join(" ")+(fullChordName(a)?"  =  "+fullChordName(a):""):"—";if(view==="free")renderFree()}
 let pianoLo=60,lit=new Map();
 const piano=document.getElementById("piano");
@@ -324,8 +330,8 @@ function keyAt(x,y){const dpr=devicePixelRatio||1;const r=keyRects(piano,pianoLo
 let latch=localStorage.t77latch==="1";
 function setLatch(v){latch=v;localStorage.t77latch=v?"1":"0";const b=document.getElementById("latchBtn");b.textContent=lang==="es"?"MANTENER":"HOLD";b.classList.toggle("on",v);if(!v)[...held].forEach(release)}
 function releaseAll(){[...held].forEach(release)}
-piano.addEventListener("pointerdown",e=>{e.preventDefault();try{piano.setPointerCapture(e.pointerId)}catch(_){}if(e.pointerType==="touch"&&navigator.vibrate)try{navigator.vibrate(8)}catch(_){}const b=piano.getBoundingClientRect(),m=keyAt(e.clientX-b.left,e.clientY-b.top);if(m==null)return;
- if(latch){if(held.has(m))release(m);else press(m);touches.set(e.pointerId,m);return}touches.set(e.pointerId,m);press(m)});
+piano.addEventListener("pointerdown",e=>{e.preventDefault();try{piano.setPointerCapture(e.pointerId)}catch(_){}const when=e.pointerType==="touch"?touchWhen():0;const b=piano.getBoundingClientRect(),m=keyAt(e.clientX-b.left,e.clientY-b.top);if(m==null)return;
+ if(latch){if(held.has(m))release(m);else press(m,when);touches.set(e.pointerId,m);return}touches.set(e.pointerId,m);press(m,when)});
 piano.addEventListener("pointermove",e=>{if(latch||!touches.has(e.pointerId))return;const b=piano.getBoundingClientRect(),m=keyAt(e.clientX-b.left,e.clientY-b.top),o=touches.get(e.pointerId);if(m!=null&&m!==o){touches.set(e.pointerId,m);if(![...touches.values()].includes(o))release(o);press(m)}});
 const up=e=>{const m=touches.get(e.pointerId);if(m!=null){touches.delete(e.pointerId);if(latch)return;if(![...touches.values()].includes(m))release(m)}};
 piano.addEventListener("pointerup",up);piano.addEventListener("pointercancel",up);
