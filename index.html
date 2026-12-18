@@ -417,15 +417,39 @@ function renderHome(){if(isPhone())return renderHomeMobile();const n=nextToDo(),
  <p class="dim" style="font-size:13px">${tx("install")}</p></div>
  ${xpCard()}${todayCard()}<div class="card"><div class="cap">${tx("course")} · ${a.filter(o=>isDone(o.x.id)).length} / ${a.length} ${tx("lessons")}</div><div class="bar"><i style="width:${pct()}%"></i></div>${pathHtml()}</div>`;
  h+=`<div class="card"><div class="cap">${lang==="es"?"PROGRESO":"PROGRESS"}</div><p class="dim" style="font-size:13px;margin-top:0">${lang==="es"?"¿Te has atascado? Borra el progreso entero o solo desde un nivel y vuelve a hacerlo.":"Stuck? Erase all your progress, or only from one level on, and do it again."}</p>
- <div class="row"><select id="rsFrom" class="pill" style="appearance:auto">${C().map((lv,l)=>`<option value="${l}">${l===0?(lang==="es"?"Todo":"Everything"):(lang==="es"?"Desde el nivel ":"From level ")+(l+1)}</option>`).join("")}</select><button class="pill" id="rsGo">${lang==="es"?"BORRAR":"ERASE"}</button></div>`;
+ <div class="row"><select id="rsFrom" class="pill" style="appearance:auto">${C().map((lv,l)=>`<option value="${l}">${l===0?(lang==="es"?"Todo":"Everything"):(lang==="es"?"Desde el nivel ":"From level ")+(l+1)}</option>`).join("")}</select><button class="pill" id="rsGo">${lang==="es"?"BORRAR":"ERASE"}</button></div>${backupHtml()}`;
  main.innerHTML=h+"</div>";document.getElementById("goNext").onclick=()=>openAt(n.l,n.s);
  main.querySelectorAll(".node[data-l]").forEach(c=>c.onclick=()=>{audio();openAt(+c.dataset.l,+c.dataset.s)});
  main.querySelectorAll("[data-topic]").forEach(c=>c.onclick=()=>go("topic"));
  main.querySelectorAll("[data-goal]").forEach(b=>b.onclick=()=>{P.goal=+b.dataset.goal;save();renderHome()});
  {const c=main.querySelector(".node.cur");if(c&&!renderHome.scrolled){renderHome.scrolled=1}}
- const rs=document.getElementById("rsGo");if(rs)rs.onclick=()=>{const from=+document.getElementById("rsFrom").value;
+ bindBackup();const rs=document.getElementById("rsGo");if(rs)rs.onclick=()=>{const from=+document.getElementById("rsFrom").value;
   if(!confirm(lang==="es"?(from===0?"¿Borrar todo el progreso? No se puede deshacer.":`¿Borrar el progreso desde el nivel ${from+1}? Lo anterior se queda.`):(from===0?"Erase all progress? This cannot be undone.":`Erase progress from level ${from+1} on? Earlier levels stay.`)))return;
   C().forEach((lv,l)=>{if(l<from)return;lv.lessons.forEach(x=>{delete P.done[x.id];delete P.exam[x.id];delete P.miss[x.id];if(P.dr)delete P.dr[x.id];[P.st,P.seen].forEach(o=>{if(o)Object.keys(o).forEach(k=>{if(k.startsWith(x.id+":"))delete o[k]})})})});save();go("home")}}
+// ---------------------------------------------------------------- s43: backup of the progress as a code
+// Web, iPhone app and APK each keep their own progress; the code moves it from one to another (or to a new phone).
+function backupCode(){const o={v:1,prog:P,tiles:localStorage.t77tiles||"",diff:localStorage.t77diff||""};
+ return "T77-"+btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/=+$/,"")}
+function readBackup(code){code=(code||"").replace(/\s+/g,"");const i=code.indexOf("T77-");if(i<0)return null;code=code.slice(i+4);
+ try{const o=JSON.parse(decodeURIComponent(escape(atob(code+"===".slice((code.length+3)%4)))));return o&&o.v===1&&o.prog&&typeof o.prog==="object"?o:null}catch(_){return null}}
+function backupHtml(){const E=lang==="es";return `<div class="bkUp"><div class="cap" style="margin-top:14px">${E?"COPIA DE SEGURIDAD":"BACKUP"}</div>
+ <p class="dim" style="font-size:13px;margin:4px 0 8px">${E?"Pasa tu progreso a otro móvil, a la app o a la web: guarda el código (por ejemplo, mándatelo por WhatsApp) y recupéralo allí.":"Move your progress to another phone, the app or the web: keep the code (send it to yourself, for example) and restore it there."}</p>
+ <div class="row"><button class="pill" id="bkOut">${E?"GUARDAR COPIA":"SAVE A COPY"}</button><button class="pill" id="bkIn">${E?"RECUPERAR":"RESTORE"}</button></div>
+ <div id="bkBox" style="display:none;margin-top:8px"><textarea id="bkTxt" rows="4" style="width:100%;box-sizing:border-box;background:#0c0720;color:var(--text);border:2px solid var(--line);font:12px monospace;padding:8px;resize:vertical" spellcheck="false"></textarea>
+ <div class="row" style="margin-top:6px"><button class="pill main" id="bkOk" style="display:none">${E?"RECUPERAR ESTE CÓDIGO":"RESTORE THIS CODE"}</button><span class="dim" id="bkMsg" style="font-size:12px"></span></div></div></div>`}
+function bindBackup(){const out=document.getElementById("bkOut");if(!out)return;const E=lang==="es",box=document.getElementById("bkBox"),txt=document.getElementById("bkTxt"),ok=document.getElementById("bkOk"),msg=document.getElementById("bkMsg");
+ out.onclick=async()=>{const code=backupCode();box.style.display="";txt.value=code;txt.readOnly=true;ok.style.display="none";
+  const done=t=>{msg.textContent=t;toast(t)};
+  if(window.T77Android){T77Android.share(code);done(E?"Elige dónde guardarlo":"Choose where to keep it");return}
+  if(navigator.share&&isPhone()){try{await navigator.share({title:"THEORY 77",text:code});done(E?"Copia guardada":"Copy saved");return}catch(e){if(e&&e.name==="AbortError")return}}
+  try{await navigator.clipboard.writeText(code);done(E?"Código copiado: pégalo donde quieras guardarlo":"Code copied: paste it wherever you keep it")}
+  catch(_){txt.focus();txt.select();try{document.execCommand("copy");done(E?"Código copiado":"Code copied")}catch(__){done(E?"Copia el código de arriba":"Copy the code above")}}};
+ document.getElementById("bkIn").onclick=()=>{box.style.display="";txt.readOnly=false;txt.value="";txt.placeholder=E?"Pega aquí tu código T77-…":"Paste your T77-… code here";ok.style.display="";msg.textContent="";txt.focus()};
+ ok.onclick=()=>{const o=readBackup(txt.value);if(!o){msg.textContent=E?"Ese código no es válido: cópialo entero, desde T77-":"That code is not valid: copy all of it, from T77-";return}
+  const n=x=>Object.keys((x&&x.done)||{}).length;
+  if(!confirm(E?`¿Cambiar tu progreso (${n(P)} lecciones, ${P.xp||0} XP) por el de la copia (${n(o.prog)} lecciones, ${o.prog.xp||0} XP)?`:`Replace your progress (${n(P)} lessons, ${P.xp||0} XP) with the copy's (${n(o.prog)} lessons, ${o.prog.xp||0} XP)?`))return;
+  Object.keys(P).forEach(k=>delete P[k]);Object.assign(P,o.prog);P.done=P.done||{};P.exam=P.exam||{};P.miss=P.miss||{};save();
+  if(o.tiles)localStorage.t77tiles=o.tiles;if(o.diff)localStorage.t77diff=o.diff;toast(E?"Progreso recuperado":"Progress restored");go("home")}}
 function renderHomeMobile(){const n=nextToDo(),a=allLessons(),E=lang==="es",xp=P.xp||0,today=(P.xpd||{})[dayKey()]||0,g=xpGoal(),R=RANKS[rankOf(xp)],st=streak(),first=!pct();
  let h=`<div class="mStrip"><span title="${E?"racha":"streak"}">🔥 <b>${st}</b></span><span>⚡ <b>${today}</b>/${g} XP</span><span style="color:${R[3]}">🏅 <b>${R[E?1:2]}</b></span></div>
  <div class="card mCont"><div class="cap">${first?(E?"BIENVENIDO A THEORY 77":"WELCOME TO THEORY 77"):(E?"TU SIGUIENTE LECCIÓN":"YOUR NEXT LESSON")}</div>
@@ -435,13 +459,13 @@ function renderHomeMobile(){const n=nextToDo(),a=allLessons(),E=lang==="es",xp=P
  ${pathHtml()}
  <details class="mMore"><summary>${E?"Mis estadísticas y ajustes":"My stats and settings"}</summary>${xpCard()}${todayCard()}
  <div class="card"><div class="cap">${E?"PROGRESO":"PROGRESS"}</div><p class="dim" style="font-size:13px;margin-top:0">${E?"¿Te has atascado? Borra el progreso entero o solo desde un nivel.":"Stuck? Erase all your progress, or only from one level on."}</p>
- <div class="row"><select id="rsFrom" class="pill" style="appearance:auto">${C().map((lv,l)=>`<option value="${l}">${l===0?(E?"Todo":"Everything"):(E?"Desde el nivel ":"From level ")+(l+1)}</option>`).join("")}</select><button class="pill" id="rsGo">${E?"BORRAR":"ERASE"}</button></div></div>
+ <div class="row"><select id="rsFrom" class="pill" style="appearance:auto">${C().map((lv,l)=>`<option value="${l}">${l===0?(E?"Todo":"Everything"):(E?"Desde el nivel ":"From level ")+(l+1)}</option>`).join("")}</select><button class="pill" id="rsGo">${E?"BORRAR":"ERASE"}</button></div>${backupHtml()}</div>
  <p class="dim" style="font-size:12px">${tx("install")}</p></details>`;
  main.innerHTML=h;document.getElementById("goNext").onclick=()=>{audio();openAt(n.l,n.s)};
  main.querySelectorAll(".node[data-l]").forEach(c=>c.onclick=()=>{audio();openAt(+c.dataset.l,+c.dataset.s)});
  main.querySelectorAll("[data-topic]").forEach(c=>c.onclick=()=>go("topic"));
  main.querySelectorAll("[data-goal]").forEach(b=>b.onclick=()=>{P.goal=+b.dataset.goal;save();const o=main.querySelector("details.mMore")?.open;renderHome();if(o)main.querySelector("details.mMore").open=true});
- const rs=document.getElementById("rsGo");if(rs)rs.onclick=()=>{const from=+document.getElementById("rsFrom").value;
+ bindBackup();const rs=document.getElementById("rsGo");if(rs)rs.onclick=()=>{const from=+document.getElementById("rsFrom").value;
   if(!confirm(E?(from===0?"¿Borrar todo el progreso? No se puede deshacer.":`¿Borrar el progreso desde el nivel ${from+1}? Lo anterior se queda.`):(from===0?"Erase all progress? This cannot be undone.":`Erase progress from level ${from+1} on? Earlier levels stay.`)))return;
   C().forEach((lv,l)=>{if(l<from)return;lv.lessons.forEach(x=>{delete P.done[x.id];delete P.exam[x.id];delete P.miss[x.id];if(P.dr)delete P.dr[x.id];[P.st,P.seen].forEach(o=>{if(o)Object.keys(o).forEach(k=>{if(k.startsWith(x.id+":"))delete o[k]})})})});save();go("home")};
  document.body.classList.add("nopiano")}
