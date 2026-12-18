@@ -212,6 +212,7 @@ h2,.big{font-family:"Chakra Petch","Segoe UI",sans-serif;font-weight:700}h2{font
   .mPh button{padding:5px 2px}
   .mFoot{flex-wrap:wrap;row-gap:0}.mGo{flex:1 1 100%;order:-1}.mDeep{flex:1}
  }
+ @media (orientation:portrait) and (min-height:700px){body.lesson-m #piano{height:150px}}
  .mCont .mNext{font-family:"Chakra Petch",sans-serif;font-weight:700;font-size:22px;line-height:1.2}.mCont .mGo{display:block;width:100%;margin-top:14px}
  .mMore{margin:6px 0 10px}.mMore summary{cursor:pointer;color:var(--dim);font-family:var(--px);font-size:11px;padding:12px 4px;list-style:none;text-align:center;border:2px dashed var(--line)}.mMore[open] summary{margin-bottom:10px}
 }
@@ -323,7 +324,7 @@ function keyAt(x,y){const dpr=devicePixelRatio||1;const r=keyRects(piano,pianoLo
 let latch=localStorage.t77latch==="1";
 function setLatch(v){latch=v;localStorage.t77latch=v?"1":"0";const b=document.getElementById("latchBtn");b.textContent=lang==="es"?"MANTENER":"HOLD";b.classList.toggle("on",v);if(!v)[...held].forEach(release)}
 function releaseAll(){[...held].forEach(release)}
-piano.addEventListener("pointerdown",e=>{e.preventDefault();try{piano.setPointerCapture(e.pointerId)}catch(_){}const b=piano.getBoundingClientRect(),m=keyAt(e.clientX-b.left,e.clientY-b.top);if(m==null)return;
+piano.addEventListener("pointerdown",e=>{e.preventDefault();try{piano.setPointerCapture(e.pointerId)}catch(_){}if(e.pointerType==="touch"&&navigator.vibrate)try{navigator.vibrate(8)}catch(_){}const b=piano.getBoundingClientRect(),m=keyAt(e.clientX-b.left,e.clientY-b.top);if(m==null)return;
  if(latch){if(held.has(m))release(m);else press(m);touches.set(e.pointerId,m);return}touches.set(e.pointerId,m);press(m)});
 piano.addEventListener("pointermove",e=>{if(latch||!touches.has(e.pointerId))return;const b=piano.getBoundingClientRect(),m=keyAt(e.clientX-b.left,e.clientY-b.top),o=touches.get(e.pointerId);if(m!=null&&m!==o){touches.set(e.pointerId,m);if(![...touches.values()].includes(o))release(o);press(m)}});
 const up=e=>{const m=touches.get(e.pointerId);if(m!=null){touches.delete(e.pointerId);if(latch)return;if(![...touches.values()].includes(m))release(m)}};
@@ -912,6 +913,9 @@ document.getElementById("askBtn").onclick=()=>{audio();openChat()};document.getE
 document.querySelectorAll("nav.tabs button").forEach(b=>b.onclick=()=>{if(b.dataset.v==="learn"&&view!=="learn"){const n=nextToDo();if(!P._opened){P._opened=1;return openAt(n.l,n.s)}}go(b.dataset.v)});
 addEventListener("resize",()=>{drawPiano();if(player&&view==="learn")player.draw()});
 relabel();drawPiano();go("home");
+// s42: keep the screen on while you use the app (Screen Wake Lock: Chrome, Safari 16.4+); asked again on coming back
+let wakeLk=null;async function keepAwake(){if(wakeLk||!navigator.wakeLock||document.visibilityState!=="visible")return;try{wakeLk=await navigator.wakeLock.request("screen");wakeLk.addEventListener("release",()=>wakeLk=null)}catch(_){}}
+addEventListener("pointerdown",keepAwake,{passive:true});document.addEventListener("visibilitychange",keepAwake);
 // s42: on the web (https) keep a copy on the phone, so the app opens without internet (sw.js next to index.html)
 if("serviceWorker"in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
