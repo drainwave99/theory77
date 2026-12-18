@@ -1,0 +1,15 @@
+{
+  "name": "THEORY 77",
+  "short_name": "THEORY 77",
+  "description": "Teoría musical y piano desde cero",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0c0720",
+  "theme_color": "#0c0720",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
