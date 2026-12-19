@@ -1,6 +1,6 @@
 // THEORY 77 (s42): keeps the app on the phone so it opens without internet. The page is one file (index.html).
 // Network first, so a new version arrives as soon as there is connection; with no connection, the saved copy.
-const CACHE = "theory77-20261219160353";
+const CACHE = "theory77-20261219164702";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener("activate", e => {
