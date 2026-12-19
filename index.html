@@ -604,11 +604,12 @@ function renderFree(){if(dQ<0)dQ=Math.max(0,CQ().findIndex(q=>q.sym==="m7"));con
  <div style="text-align:center;margin:14px 0 4px"><div class="big" style="font-size:40px">${esc(R.n)}</div><div class="dim">${esc(q.name)}</div>
  <div style="margin-top:8px">${R.s.map((s,i)=>`<span class="chip" style="cursor:default;margin:2px;display:inline-block">${esc(s)} <small style="color:var(--gold)">${esc(q.deg[i]||"")}</small></span>`).join("")}</div></div>
  <canvas class="mini" id="dk" style="height:80px"></canvas><p style="margin:6px 0 10px">${esc(q.sound)}</p>${q.alias&&q.alias.length?`<p class="dim" style="font-size:13px;margin-top:0">${lang==="es"?"También se escribe: ":"Also written: "}${q.alias.map(s=>esc(R.n.slice(0,R.n.length-q.sym.length)+s)).join("  ")}</p>`:""}
- <div class="row"><button class="pill main" id="dPlay">${lang==="es"?"TOCAR":"PLAY"}</button><button class="pill" id="dArp">${lang==="es"?"ARPEGIO":"ARPEGGIO"}</button><button class="pill" id="dTry">${lang==="es"?"PRACTICAR":"PRACTISE"}</button><span id="dMsg" class="dim"></span></div>`;
+ <div class="row"><button class="pill main" id="dPlay">${lang==="es"?"TOCAR":"PLAY"}</button><button class="pill" id="dArp">${lang==="es"?"ARPEGIO":"ARPEGGIO"}</button><button class="pill" id="dTry">${lang==="es"?"PRACTICAR":"PRACTISE"}</button><button class="pill" id="dMidi" title="${lang==="es"?"Descarga este acorde en MIDI para FL Studio":"Download this chord as MIDI for FL Studio"}">⬇ MIDI</button><span id="dMsg" class="dim"></span></div>`;
  const fams=[...new Set(Q.map(x=>x.fam))];fams.forEach(fam=>{h+=`<div style="margin-top:14px;font-size:12px;font-weight:800;letter-spacing:.1em;color:var(--dim)">${esc(fam).toUpperCase()}</div><div class="chips" style="margin-left:0">`;
   Q.forEach((x,i)=>{if(x.fam===fam)h+=`<span class="chip" data-q="${i}" style="${i===dQ?"background:var(--prism);color:#fff":""}">${esc(x.roots[dRoot].n)}</span>`});h+="</div>"});
  main.innerHTML=h+"</div>";const v=dictVoicing();miniKeys(document.getElementById("dk"),v);
  main.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{dRoot=+b.dataset.r;dictRefresh(true)});main.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{dQ=+b.dataset.q;dictRefresh(true)});
+ document.getElementById("dMidi").onclick=()=>saveBytes("THEORY 77 - "+String(R.n).replace(/\//g," over ")+".mid",midiChords([dictVoicing()]));
  document.getElementById("dPlay").onclick=()=>dictVoicing().forEach(m=>noteOn(m,.6,0,1.4));document.getElementById("dArp").onclick=()=>dictVoicing().forEach((m,i)=>noteOn(m,.6,i*.22,.9));
  document.getElementById("dTry").onclick=()=>{if(dPractice)dPractice();const pcs=[...new Set(q.iv.map(i=>(dRoot+i)%12))].sort((a,b)=>a-b),msg=document.getElementById("dMsg");
   msg.className="dim";msg.textContent=lang==="es"?"Tócalo en el piano de abajo…":"Play it on the piano below…";
@@ -640,9 +641,15 @@ function nextChallenge(){if(gm.off){gm.off();gm.off=null}gm.i++;if(gm.i>=gm.qs.l
 // s47: MIDI of the exercise. The web downloads a .mid; the Android app saves it in Downloads/THEORY 77.
 let midiTask=null;
 function midiPill(S){midiTask=S&&S.task&&S.task.midi?S.task:null;if(!midiTask)return"";const E=lang==="es";return `<button class="pill midiB" onclick="saveMidi()" title="${E?"Descarga este ejercicio en MIDI para FL Studio":"Download this exercise as MIDI for FL Studio"}">⬇ MIDI</button>`}
-function saveMidi(){const t=midiTask;if(!t)return;const name=(t.midiName||"THEORY 77")+".mid";
- if(window.T77Android&&T77Android.saveFile){T77Android.saveFile(name,t.midi);return}
- const bin=atob(t.midi),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+function saveMidi(){const t=midiTask;if(!t)return;const bin=atob(t.midi),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);saveBytes((t.midiName||"THEORY 77")+".mid",u)}
+// s48: a MIDI file of chords, one bar each (90 BPM, 4/4, 480 ppq), like the plugin's taskMidi
+function midiChords(chords){const ev=[],vlq=n=>{const b=[n&127];while(n>>=7)b.unshift((n&127)|128);return b};
+ ev.push(0,0xFF,0x51,3,0x0A,0x2C,0x2A,0,0xFF,0x58,4,4,2,24,8);let gap=0;
+ for(const c of chords){c.forEach((m,i)=>ev.push(...vlq(i?0:gap),0x90,m,96));gap=0;c.forEach((m,i)=>ev.push(...vlq(i?0:1910),0x80,m,0));gap=10}
+ ev.push(...vlq(gap),0xFF,0x2F,0);const L=ev.length;
+ return new Uint8Array([0x4D,0x54,0x68,0x64,0,0,0,6,0,0,0,1,1,0xE0,0x4D,0x54,0x72,0x6B,(L>>>24)&255,(L>>>16)&255,(L>>>8)&255,L&255,...ev])}
+function saveBytes(name,u){
+ if(window.T77Android&&T77Android.saveFile){let b="";u.forEach(x=>b+=String.fromCharCode(x));T77Android.saveFile(name,btoa(b));return}
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([u],{type:"audio/midi"}));a.download=name;document.body.appendChild(a);a.click();
  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
 function playListen(c){if(c.melody){c.listen.forEach((m,i)=>noteOn(m,.68,.55*i,.5));return}c.listen.forEach(m=>noteOn(m,.65,0,1.3))}
