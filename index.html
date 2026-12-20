@@ -422,10 +422,10 @@ function renderHome(){if(isPhone())return renderHomeMobile();const n=nextToDo(),
  <p class="dim">${lang==="es"?"No hace falta saber nada. Vídeos cortos y luego lo tocas tú, en el piano de la pantalla o en tu teclado MIDI.":"You don't need to know anything. Short videos, then you play it, on the on-screen piano or your MIDI keyboard."}</p>
  <div class="row"><button class="pill main" id="goNext">${pct()?tx("cont"):tx("start")}</button><span class="dim">${C()[n.l].title} · ${n.x.title}</span></div>
  <p class="dim" style="font-size:13px">${tx("install")}</p></div>
- ${xpCard()}${todayCard()}<div class="card"><div class="cap">${tx("course")} · ${a.filter(o=>isDone(o.x.id)).length} / ${a.length} ${tx("lessons")}</div><div class="bar"><i style="width:${pct()}%"></i></div>${pathHtml()}</div>`;
+ ${dailyCard()}${xpCard()}${todayCard()}<div class="card"><div class="cap">${tx("course")} · ${a.filter(o=>isDone(o.x.id)).length} / ${a.length} ${tx("lessons")}</div><div class="bar"><i style="width:${pct()}%"></i></div>${pathHtml()}</div>`;
  h+=`<div class="card"><div class="cap">${lang==="es"?"PROGRESO":"PROGRESS"}</div><p class="dim" style="font-size:13px;margin-top:0">${lang==="es"?"¿Te has atascado? Borra el progreso entero o solo desde un nivel y vuelve a hacerlo.":"Stuck? Erase all your progress, or only from one level on, and do it again."}</p>
  <div class="row"><select id="rsFrom" class="pill" style="appearance:auto">${C().map((lv,l)=>`<option value="${l}">${l===0?(lang==="es"?"Todo":"Everything"):(lang==="es"?"Desde el nivel ":"From level ")+(l+1)}</option>`).join("")}</select><button class="pill" id="rsGo">${lang==="es"?"BORRAR":"ERASE"}</button></div>${backupHtml()}`;
- main.innerHTML=h+"</div>";document.getElementById("goNext").onclick=()=>openAt(n.l,n.s);
+ main.innerHTML=h+"</div>";document.getElementById("goNext").onclick=()=>openAt(n.l,n.s);bindDaily();
  main.querySelectorAll(".node[data-l]").forEach(c=>c.onclick=()=>{audio();openAt(+c.dataset.l,+c.dataset.s)});
  main.querySelectorAll("[data-topic]").forEach(c=>c.onclick=()=>go("topic"));
  main.querySelectorAll("[data-goal]").forEach(b=>b.onclick=()=>{P.goal=+b.dataset.goal;save();renderHome()});
@@ -463,12 +463,12 @@ function renderHomeMobile(){const n=nextToDo(),a=allLessons(),E=lang==="es",xp=P
  ${first?`<p class="dim" style="margin:0 0 8px">${E?"No hace falta saber nada. Cada paso: lo ves, lo entiendes y lo tocas.":"You don't need to know anything. Every step: watch it, understand it, play it."}</p>`:""}
  <div class="mNext">${esc(n.x.title)}</div><div class="dim" style="font-size:13px">${esc(C()[n.l].title)}</div>
  <button class="pill main mGo ready" id="goNext">${pct()?tx("cont"):tx("start")} ▶</button><div class="bar" style="margin-top:12px"><i style="width:${pct()}%"></i></div><div class="dim" style="font-size:12px;margin-top:4px">${a.filter(o=>isDone(o.x.id)).length} / ${a.length} ${tx("lessons")}</div></div>
- ${pathHtml()}
+ ${dailyCard(true)}${pathHtml()}
  <details class="mMore"><summary>${E?"Mis estadísticas y ajustes":"My stats and settings"}</summary>${xpCard()}${todayCard()}
  <div class="card"><div class="cap">${E?"PROGRESO":"PROGRESS"}</div><p class="dim" style="font-size:13px;margin-top:0">${E?"¿Te has atascado? Borra el progreso entero o solo desde un nivel.":"Stuck? Erase all your progress, or only from one level on."}</p>
  <div class="row"><select id="rsFrom" class="pill" style="appearance:auto">${C().map((lv,l)=>`<option value="${l}">${l===0?(E?"Todo":"Everything"):(E?"Desde el nivel ":"From level ")+(l+1)}</option>`).join("")}</select><button class="pill" id="rsGo">${E?"BORRAR":"ERASE"}</button></div>${backupHtml()}</div>
  <p class="dim" style="font-size:12px">${tx("install")}</p></details>`;
- main.innerHTML=h;document.getElementById("goNext").onclick=()=>{audio();openAt(n.l,n.s)};
+ main.innerHTML=h;document.getElementById("goNext").onclick=()=>{audio();openAt(n.l,n.s)};bindDaily();
  main.querySelectorAll(".node[data-l]").forEach(c=>c.onclick=()=>{audio();openAt(+c.dataset.l,+c.dataset.s)});
  main.querySelectorAll("[data-topic]").forEach(c=>c.onclick=()=>go("topic"));
  main.querySelectorAll("[data-goal]").forEach(b=>b.onclick=()=>{P.goal=+b.dataset.goal;save();const o=main.querySelector("details.mMore")?.open;renderHome();if(o)main.querySelector("details.mMore").open=true});
@@ -633,10 +633,12 @@ function renderGames(){P.best=P.best||{};let h=`<div class="card"><div class="ca
 // s50: DAILY CHALLENGE. 10 challenges from all the games (each at least once), medium, the same all day; 5 right keep the streak.
 const dayNo=()=>Math.floor((Date.now()-new Date().getTimezoneOffset()*60000)/864e5);
 function dailyInfo(){const d=P.daily||{},t=dayNo();return {streak:d.last>=t-1?(d.streak||0):0,done:d.last===t,best:d.best||0}}
-function dailyCard(){const E=lang==="es",i=dailyInfo();
+function dailyCard(compact){const E=lang==="es",i=dailyInfo();
+ if(compact)return `<div class="card" id="gdaily" style="cursor:pointer;padding:12px 14px;border-color:rgba(255,225,77,.6);background:linear-gradient(135deg,rgba(255,225,77,.12),rgba(255,62,165,.12))"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><b>🔥 ${E?"RETO DEL DÍA":"DAILY CHALLENGE"}</b><span class="dim" style="font-size:13px">${i.streak} ${i.streak===1?(E?"día":"day"):(E?"días":"days")}</span><span class="${i.done?"ok":""}" style="font-weight:700;${i.done?"":"color:var(--gold)"}">${i.done?"✓":(E?"JUGAR ▶":"PLAY ▶")}</span></div></div>`;
  return `<div class="card" id="gdaily" style="cursor:pointer;border-color:rgba(255,225,77,.6);background:linear-gradient(135deg,rgba(255,225,77,.12),rgba(255,62,165,.12))"><div class="row" style="justify-content:space-between"><b style="font-size:18px">🔥 ${E?"RETO DEL DÍA":"DAILY CHALLENGE"}</b><span class="${i.done?"ok":"dim"}">${i.done?(E?"✓ HECHO HOY":"✓ DONE TODAY"):(E?"JUGAR":"PLAY")}</span></div>
   <div class="dim" style="margin-top:6px">${E?"Un reto de cada juego, los mismos todo el día. Acierta 5 para mantener la racha.":"One challenge from each game, the same all day. Get 5 right to keep your streak."}</div>
   <div style="margin-top:6px;font-size:15px;color:var(--gold)">${E?"Racha":"Streak"}: <b>${i.streak}</b> ${i.streak===1?(E?"día":"day"):(E?"días":"days")}${i.best?` · ${E?"Récord":"Best"} ${i.best}`:""}</div></div>`}
+function bindDaily(){const d=document.getElementById("gdaily");if(d)d.onclick=()=>{audio();startDaily()}}
 function startDaily(){const day=dayNo();let s=(day*7919+77)>>>0;const rnd=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296};
  const G=GS(),n=G.length,order=[...Array(n).keys()];while(order.length<10)order.push(rnd()*n|0);
  for(let i=order.length-1;i>0;i--){const j=rnd()*(i+1)|0;[order[i],order[j]]=[order[j],order[i]]}
