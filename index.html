@@ -623,18 +623,32 @@ const DIFF=[["EASY","FÁCIL"],["MEDIUM","MEDIO"],["HARD","DIFÍCIL"]];
 let gDiff=+(localStorage.t77diff||0),gm=null;
 function renderGames(){P.best=P.best||{};let h=`<div class="card"><div class="cap">${tx("games")}</div><p class="dim" style="margin-top:0">${lang==="es"?"10 retos contra el reloj. Cuanto antes aciertes, más puntos; las rachas multiplican.":"10 challenges against the clock. The faster you get it, the more points; streaks multiply."}</p>
  <div class="row">${DIFF.map((d,i)=>`<button class="pill ${i===gDiff?"on":""}" data-d="${i}">${d[lang==="es"?1:0]}</button>`).join("")}</div></div>
+ ${dailyCard()}
  <div class="card" id="gtiles" style="cursor:pointer;border-color:rgba(255,200,87,.5);background:linear-gradient(135deg,rgba(47,224,200,.12),rgba(138,92,255,.12) 55%,rgba(255,95,176,.12))"><div class="row" style="justify-content:space-between"><b style="font-size:18px">🎹 TILES</b><span class="dim">${lang==="es"?"NUEVO":"NEW"}</span></div>
   <div class="dim" style="margin-top:6px">${lang==="es"?"Las notas caen sobre tus teclas: acordes, melodías, bajo, arpegios y escalas, en la tonalidad que quieras. Con ESPÉRAME, la canción te espera.":"Notes fall onto your keys: chords, melodies, bass, arpeggios and scales, in any key. With WAIT FOR ME, the song waits for you."}</div></div>`;
  GS().forEach((g,k)=>{const b=P.best[g.id+":"+gDiff];h+=`<div class="card game" data-k="${k}" style="cursor:pointer"><div class="row" style="justify-content:space-between"><b style="font-size:18px">${esc(g.name)}</b><span class="${b?"ok":"dim"}">${b?"🏆 "+b:"—"}</span></div>
   <div class="dim" style="margin-top:6px">${esc(g.blurb)}</div><div style="margin-top:6px;font-size:13px;color:var(--gold)">${esc(g.diffBlurb[gDiff]||"")}</div></div>`});
  main.innerHTML=h;main.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{gDiff=+b.dataset.d;localStorage.t77diff=gDiff;renderGames()});
- main.querySelectorAll(".game").forEach(c=>c.onclick=()=>{audio();startGame(+c.dataset.k)});document.getElementById("gtiles").onclick=()=>{audio();go("tiles")}}
+ main.querySelectorAll(".game").forEach(c=>c.onclick=()=>{audio();startGame(+c.dataset.k)});document.getElementById("gtiles").onclick=()=>{audio();go("tiles")};document.getElementById("gdaily").onclick=()=>{audio();startDaily()}}
+// s50: DAILY CHALLENGE. 10 challenges from all the games (each at least once), medium, the same all day; 5 right keep the streak.
+const dayNo=()=>Math.floor((Date.now()-new Date().getTimezoneOffset()*60000)/864e5);
+function dailyInfo(){const d=P.daily||{},t=dayNo();return {streak:d.last>=t-1?(d.streak||0):0,done:d.last===t,best:d.best||0}}
+function dailyCard(){const E=lang==="es",i=dailyInfo();
+ return `<div class="card" id="gdaily" style="cursor:pointer;border-color:rgba(255,225,77,.6);background:linear-gradient(135deg,rgba(255,225,77,.12),rgba(255,62,165,.12))"><div class="row" style="justify-content:space-between"><b style="font-size:18px">🔥 ${E?"RETO DEL DÍA":"DAILY CHALLENGE"}</b><span class="${i.done?"ok":"dim"}">${i.done?(E?"✓ HECHO HOY":"✓ DONE TODAY"):(E?"JUGAR":"PLAY")}</span></div>
+  <div class="dim" style="margin-top:6px">${E?"10 retos de los 9 juegos, los mismos todo el día. Acierta 5 para mantener la racha.":"10 challenges from all 9 games, the same all day. Get 5 right to keep your streak."}</div>
+  <div style="margin-top:6px;font-size:15px;color:var(--gold)">${E?"Racha":"Streak"}: <b>${i.streak}</b> ${i.streak===1?(E?"día":"day"):(E?"días":"days")}${i.best?` · ${E?"Récord":"Best"} ${i.best}`:""}</div></div>`}
+function startDaily(){const day=dayNo();let s=(day*7919+77)>>>0;const rnd=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296};
+ const G=GS(),n=G.length,order=[...Array(n).keys()];while(order.length<10)order.push(rnd()*n|0);
+ for(let i=order.length-1;i>0;i--){const j=rnd()*(i+1)|0;[order[i],order[j]]=[order[j],order[i]]}
+ const qs=[];for(const k of order){const pool=G[k].pools[1];let c=pool[rnd()*pool.length|0];for(let t=0;t<6&&qs.some(q=>q.a===c.a);t++)c=pool[rnd()*pool.length|0];
+  qs.push(Object.assign({},c,{_g:G[k].name,_lim:G[k].time*.75}))}
+ gm={daily:true,diff:1,k:-1,g:{name:lang==="es"?"Reto del día":"Daily challenge",id:"Daily"},qs,i:-1,score:0,streak:0,best:0,correct:0,res:[],missed:[],limit:qs[0]._lim,fb:"",fbOk:true};go("game");nextChallenge()}
 function startGame(k){const g=GS()[k],pool=g.pools[gDiff].slice().sort(()=>Math.random()-.5),qs=[];
  for(const c of pool){if(qs.length>=10)break;if(qs.length&&qs[qs.length-1].a===c.a)continue;qs.push(c)}
- gm={k,g,qs,i:-1,score:0,streak:0,best:0,correct:0,res:[],missed:[],limit:g.time*(gDiff===0?1:gDiff===1?.75:.55),fb:"",fbOk:true};go("game");nextChallenge()}
-function nextChallenge(){if(gm.off){gm.off();gm.off=null}gm.i++;if(gm.i>=gm.qs.length)return endGame();const c=gm.qs[gm.i];gm.t0=performance.now()/1000;gm.hint=false;gm.peak=[];
+ gm={k,g,qs,diff:gDiff,i:-1,score:0,streak:0,best:0,correct:0,res:[],missed:[],limit:g.time*(gDiff===0?1:gDiff===1?.75:.55),fb:"",fbOk:true};go("game");nextChallenge()}
+function nextChallenge(){if(gm.off){gm.off();gm.off=null}gm.i++;if(gm.i>=gm.qs.length)return endGame();const c=gm.qs[gm.i];if(c._lim)gm.limit=c._lim;gm.t0=performance.now()/1000;gm.hint=false;gm.peak=[];
  gm.off=checker(c.task,()=>{const frac=Math.max(0,gm.limit-(performance.now()/1000-gm.t0))/gm.limit;gm.streak++;gm.best=Math.max(gm.best,gm.streak);gm.correct++;
-   const mult=Math.min(2,1+.1*(gm.streak-1)),pts=Math.round((100+100*frac)*mult*(gm.hint?.5:1)*(1+.25*gDiff));gm.score+=pts;gm.res.push(gm.hint?2:1);sfx(true);addXP(gm.hint?2:5);
+   const mult=Math.min(2,1+.1*(gm.streak-1)),pts=Math.round((100+100*frac)*mult*(gm.hint?.5:1)*(1+.25*gm.diff));gm.score+=pts;gm.res.push(gm.hint?2:1);sfx(true);addXP(gm.hint?2:5);
    gm.fb=(lang==="es"?"¡Correcto! ":"Correct! ")+c.a+"   +"+pts;gm.fbOk=true;gm.off=null;setTimeout(()=>{if(gm&&view==="game")nextChallenge()},450);drawGame()},
   p=>{gm.fb=lang==="es"?"¡Sí! Sigue...":"Yes! Keep going...";gm.fbOk=true;drawGame()});
  drawGame(true);if(c.listen&&c.listen.length)setTimeout(()=>playListen(c),250)}
@@ -659,7 +673,7 @@ listeners.push((type,m)=>{if(!gm||view!=="game"||!gm.off)return;if(type==="on"){
  const need=t.kind==="octave"?2:Math.max(1,(t.sets[0]||[]).length);if(peak.length<need&&need>1)return;
  gm.streak=0;sfx(false);gm.fb=(lang==="es"?"Eso era ":"That was ")+(fullChordName(peak)||peak.sort((a,b)=>a-b).map(nn).join(" + "))+(lang==="es"?". ¡Otra vez!":". Try again!");gm.fbOk=false;drawGame()});
 function drawGame(full){if(!gm||view!=="game")return;const c=gm.qs[gm.i];if(!c)return;
- if(full||!document.getElementById("gp")){main.innerHTML=`<div class="card"><div class="row" style="justify-content:space-between"><b>${esc(gm.g.name)} · ${DIFF[gDiff][lang==="es"?1:0]}</b><span id="gsc" class="dim"></span></div>
+ if(full||!document.getElementById("gp")){main.innerHTML=`<div class="card"><div class="row" style="justify-content:space-between"><b>${esc(gm.g.name)}${c._g?" · "+esc(c._g):""} · ${DIFF[gm.diff][lang==="es"?1:0]}</b><span id="gsc" class="dim"></span></div>
   <div class="bar" style="margin:12px 0"><i id="gt" style="width:100%;transition:none"></i></div>
   <div style="text-align:center;padding:10px 0"><div class="big" id="gp" style="font-size:clamp(26px,8vw,44px)"></div><div class="dim" id="gd" style="margin-top:6px"></div><div id="gh" style="margin-top:10px;color:var(--gold);min-height:22px"></div><div id="gf" style="margin-top:8px;min-height:24px;font-weight:700"></div></div>
   <div class="row" style="justify-content:center"><button class="pill" id="ghb">${lang==="es"?"PISTA (½ puntos)":"HINT (½ points)"}</button>${c.listen&&c.listen.length?`<button class="pill" id="glb">${lang==="es"?"ESCUCHAR":"LISTEN"}</button>`:""}<button class="pill" id="gsk">${lang==="es"?"SALTAR":"SKIP"}</button><button class="pill" id="gq">${tx("stop")}</button></div></div>`;
@@ -672,13 +686,15 @@ function missChallenge(pre){const c=gm.qs[gm.i];gm.streak=0;sfx(false);gm.res.pu
 function gameTick(){if(!gm||view!=="game"||gm.i<0||gm.i>=gm.qs.length||!gm.off)return;const left=gm.limit-(performance.now()/1000-gm.t0),bar=document.getElementById("gt");
  if(bar){bar.style.width=Math.max(0,100*left/gm.limit)+"%";bar.style.background=left<gm.limit*.25?"var(--bad)":""}if(left<=0)missChallenge(lang==="es"?"¡Tiempo! Era ":"Time! It was ")}
 setInterval(gameTick,100);
-function endGame(){if(gm.off){gm.off();gm.off=null}P.best=P.best||{};const key=gm.g.id+":"+gDiff,rec=gm.score>(P.best[key]||0);if(rec){P.best[key]=gm.score;save()}
- main.innerHTML=`<div class="card" style="text-align:center"><div class="cap">${esc(gm.g.name)} · ${DIFF[gDiff][lang==="es"?1:0]}</div><div class="big">${gm.score}</div>
- <p>${rec?(lang==="es"?"🏆 ¡Nuevo récord!":"🏆 New record!"):(lang==="es"?"Récord: ":"Record: ")+(rec?"":P.best[key])}</p>
+function endGame(){if(gm.off){gm.off();gm.off=null}P.best=P.best||{};const key=gm.g.id+":"+gm.diff,rec=gm.score>(P.best[key]||0);if(rec){P.best[key]=gm.score;save()}
+ let dl="";if(gm.daily){const E=lang==="es",t=dayNo(),d=P.daily=P.daily||{},was=dailyInfo();if(gm.correct>=5&&!was.done){d.streak=was.streak+1;d.last=t;d.bestStreak=Math.max(d.bestStreak||0,d.streak);d.days=(d.days||0)+1}d.best=Math.max(d.best||0,gm.score);save();
+  const now=dailyInfo();dl=`<p style="color:var(--gold);font-weight:700">${now.done?`🔥 ${E?"Racha":"Streak"}: ${now.streak} ${now.streak===1?(E?"día":"day"):(E?"días seguidos":"days in a row")}`:(E?"Acierta 5 para sumar el día a tu racha. ¡Otra vez!":"Get 5 right to count today in your streak. Try again!")}</p>`}
+ main.innerHTML=`<div class="card" style="text-align:center"><div class="cap">${esc(gm.g.name)} · ${DIFF[gm.diff][lang==="es"?1:0]}</div><div class="big">${gm.score}</div>
+ <p>${rec?(lang==="es"?"🏆 ¡Nuevo récord!":"🏆 New record!"):(lang==="es"?"Récord: ":"Record: ")+(rec?"":P.best[key])}</p>${dl}
  <p class="dim">${gm.correct} / ${gm.qs.length} ${tx("right")} · 🔥 ${gm.best} ${tx("streak")} · ${gm.res.map(r=>r===1?"🟢":r===2?"🟡":"🔴").join("")}</p>
  ${gm.missed.length?`<p style="text-align:left"><b>${lang==="es"?"Para repasar:":"To review:"}</b><br>${gm.missed.map(esc).join("<br>")}</p>`:""}
  <div class="row" style="justify-content:center"><button class="pill" id="gback">${tx("games")}</button><button class="pill main" id="gagain">${tx("retry")}</button></div></div>`;
- if(rec||gm.correct===gm.qs.length)celebrate();say(String(gm.score));const k=gm.k;document.getElementById("gback").onclick=()=>go("games");document.getElementById("gagain").onclick=()=>startGame(k);gm.i=gm.qs.length}
+ if(rec||gm.correct===gm.qs.length)celebrate();say(String(gm.score));const k=gm.k,dy=gm.daily;document.getElementById("gback").onclick=()=>go("games");document.getElementById("gagain").onclick=()=>dy?startDaily():startGame(k);gm.i=gm.qs.length}
 // ---------------------------------------------------------------- TILES (as the plugin's): notes fall onto your keys, in any key, with WAIT FOR ME
 const TK=[["Chords","Acordes","A loop of the course in your key. Hold each chord until the next one.","Un loop del curso en tu tonalidad. Mantén cada acorde hasta el siguiente."],["Melody","Melodía","A new melody over the loop, one note at a time.","Una melodía nueva sobre el loop, nota a nota."],["Bass + chords","Bajo + acordes","Left hand: the bass. Right hand: the chord. Like a real beat.","Mano izquierda: el bajo. Mano derecha: el acorde. Como en un beat de verdad."],["Arpeggios","Arpegios","The chords broken into notes, low to high.","Los acordes deshechos en notas, de grave a agudo."],["Scale runs","Escalas","The scale of your key, up and down. The best warm-up.","La escala de tu tonalidad, arriba y abajo. El mejor calentamiento."]];
 const TO=Object.assign({k:0,l:0,root:9,m:1,bpm:70,wait:1,listen:0,back:1,click:1,oct:1,seed:0},JSON.parse(localStorage.t77tiles||"{}"));
