@@ -323,6 +323,7 @@ nav.tabs button:focus-visible,.pg button:focus-visible,.pgP button:focus-visible
 .pgBeats,.pgBars{display:flex;gap:5px}.pgBeats i{flex:1;height:14px;background:var(--panel)}.pgBeats i.on{background:var(--f)}.pgBeats i:first-child{outline:2px solid var(--line)}
 .pgBars i{flex:1;height:8px;background:var(--line)}.pgBars i:nth-child(4){margin-right:8px}.pgBars i.ok{background:var(--good)}.pgBars i.no{background:var(--bad)}
 .pgFoot{display:flex;gap:8px;align-items:stretch;margin-top:auto;padding-bottom:4px}.pgNx{flex:1;margin-bottom:4px;background:var(--f)!important;box-shadow:0 4px 0 rgba(0,0,0,.5)!important;font-weight:700!important;font-size:15px!important;font-family:"Chakra Petch",sans-serif}
+.pgSkip{flex:none;background:none;border:2px solid var(--f);color:var(--text);font:600 13px "Chakra Petch",sans-serif;padding:8px 10px;min-height:40px;white-space:nowrap}
 .pgNx.ready{animation:mPulse 1.3s ease-in-out infinite}@keyframes mPulse{50%{filter:brightness(1.25)}}
 @media(min-width:900px) and (min-height:521px){.pgFoot{margin-top:4px}.pgNx{flex:0 1 260px;margin-left:auto}.pgP{justify-content:center;min-height:auto}}
 @media(orientation:landscape) and (max-height:520px){.hTiles{grid-template-columns:repeat(4,1fr)}.hT{min-height:70px;padding:10px}nav.tabs button{font-size:9.5px!important;padding:4px 0}nav.tabs button span{font-size:16px}nav.tabs{justify-content:center}
@@ -499,7 +500,7 @@ class Player{constructor(cv,v){this.cv=cv;this.v=v;this.t=0;this.playing=false;t
   if(this.t>=this.v.len){this.t=this.v.len;this.playing=false;this.onEnd&&this.onEnd()}this.draw();if(this.playing)requestAnimationFrame(()=>this.loop())}
  draw(){const cv=this.cv;if(!cv.isConnected||!cv.clientWidth)return;fitCanvas(cv);const g=cv.getContext("2d"),W=cv.width,H=cv.height,dpr=devicePixelRatio||1,f=frameAt(this.v,this.t||this.playing?this.t:this.poster);
   g.clearRect(0,0,W,H);const grd=g.createLinearGradient(0,0,W,H);grd.addColorStop(0,"#121027");grd.addColorStop(1,"#1a0f26");g.fillStyle=grd;g.fillRect(0,0,W,H);
-  const low=H/dpr<230&&f.blocks.length;/* s63: a low canvas has no room for the title over the blocks */if(!low){g.fillStyle="#fff";g.font="bold "+(15*dpr)+"px "+PXF;g.fillText(f.title,14*dpr,26*dpr)}
+  const low=H/dpr<230&&f.blocks.length;/* s63: a low canvas has no room for the title over the blocks */if(!low){g.fillStyle="#fff";g.font="bold "+(15*dpr)+"px "+PXF;g.fillText(f.title,14*dpr,26*dpr,W-32*dpr)}
   if(f.caption!==this.lastSay){this.lastSay=f.caption;if(this.playing)say(f.caption)}
   const kbY=H*.43,kbH=H*.3;const off=document.createElement("canvas");off.width=W-24*dpr;off.height=kbH;
   const litM=new Map();f.lit.forEach(([n,a])=>litM.set(n,a));
@@ -1135,6 +1136,8 @@ let pgS=Math.min(8,Math.max(0,+(localStorage.t77pgs||0)||0)),pg=null;
 const pgMask=id=>(P.pg&&P.pg[id])||0,pgStars=id=>[1,2,4].filter(b=>pgMask(id)&b).length;
 const pgStarHtml=id=>`<span class="pgSt" aria-label="${pgStars(id)}/3">${[1,2,4].map(b=>`<i class="${pgMask(id)&b?"on":""}">★</i>`).join("")}</span>`;
 // where to go on: the first loop of the style without its three stars
+// s65: the loop after this one, always there: the next of the style, and after its last the first of the next style
+const pgAfter=x=>{const I=PG().items,n=PG().styles.length;return I.slice(I.indexOf(x)+1).find(y=>y.s===x.s)||I.find(y=>y.s===(x.s+1)%n)};
 const pgNext=s=>PG().items.find(x=>x.s===s&&pgStars(x.id)<3);
 function renderProgs(){const E=lang==="es",D=PG(),st=D.styles[pgS],items=D.items.filter(x=>x.s===pgS),nx=pgNext(pgS),got=items.reduce((a,x)=>a+pgStars(x.id),0);
  let h=`<div class="pgHead"><h1>${E?"Progresiones":"Progressions"}</h1><p class="dim">${E?"Mira el vídeo y repite los acordes. Elige un estilo.":"Watch the video and play the chords back. Pick a style."}</p></div><div class="pgStyles">${D.styles.map((x,i)=>{const it=D.items.filter(y=>y.s===i),g=it.reduce((a,y)=>a+pgStars(y.id),0);
@@ -1147,25 +1150,25 @@ function renderProgs(){const E=lang==="es",D=PG(),st=D.styles[pgS],items=D.items
  main.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{audio();pgOpen(b.dataset.p)});pgShowStyle();if(isPhone())document.body.classList.add("nopiano")}
 function pgShowStyle(){const r=main.querySelector(".pgStyles"),b=r&&r.querySelector(".on");if(b)r.scrollLeft=b.offsetLeft-(r.clientWidth-b.clientWidth)/2}
 function pgOpen(id,ph){const x=PG().items.find(x=>x.id===id);if(!x)return;pgStop();pgS=x.s;localStorage.t77pgs=pgS;pg={x,ph:ph||"watch",bpm:x.bpm,run:null};go("prog")}
-function pgStop(){if(!pg)return;if(pg.off){pg.off();pg.off=null}if(pg.raf){cancelAnimationFrame(pg.raf);pg.raf=0}pg.run=null}
+function pgStop(){if(!pg)return;clearInterval(pg.auto);pg.auto=0;if(pg.off){pg.off();pg.off=null}if(pg.raf){cancelAnimationFrame(pg.raf);pg.raf=0}pg.run=null}
 const PG_PH=["watch","guided","heart","time"];
 function renderProg(){pgStop();if(!pg)return go("progs");const E=lang==="es",x=pg.x=PG().items.find(y=>y.id===pg.x.id),st=PG().styles[x.s],ph=pg.ph,m=pgMask(x.id),phone=isPhone();
  const names={watch:E?"Ver":"Watch",guided:E?"Con ayuda":"Guided",heart:E?"De memoria":"By heart",time:E?"A tiempo":"In time"},bit={guided:1,heart:2,time:4};
  if(phone)document.body.classList.add("lesson-m");if(phone&&ph==="watch")document.body.classList.add("nopiano");
  const next=PG_PH[PG_PH.indexOf(ph)+1];
- main.innerHTML=`<div class="pgP" style="--f:${st.c}"><div class="pgTop"><button class="mX" id="pgX" aria-label="${E?"Salir":"Exit"}">✕</button><div><b>${esc(x.title)}</b><span>${esc(x.key)} · ${E?"nivel":"level"} ${x.l}</span></div>${pgStarHtml(x.id)}</div>
+ main.innerHTML=`<div class="pgP" style="--f:${st.c}"><div class="pgTop"><button class="mX" id="pgX" aria-label="${E?"Salir":"Exit"}">✕</button><div><b>${esc(x.title)}</b><span>${esc(x.key)} · ${E?"nivel":"level"} ${x.l}</span></div>${pgStarHtml(x.id)}<button class="pgSkip" id="pgSkip" title="${E?"Pasar a otra progresión":"Go to another progression"}">${E?"Otra":"Skip"} ⏭</button></div>
  <div class="pgPh">${PG_PH.map((p,i)=>`<button data-ph="${p}" class="${p===ph?"on":""} ${bit[p]&&m&bit[p]?"ok":""}">${bit[p]&&m&bit[p]?"★":i+1} ${names[p]}</button>`).join("")}</div>
  ${ph==="watch"?`<div class="video pgVid"><canvas id="vc"></canvas><div class="vctl"><button class="pill main" id="pp">${tx("play")}</button><div class="prog" id="prog"><i></i></div><button class="pill" id="spd">1x</button></div></div><p class="pgWhy">${esc(x.why)}</p>`
  :`<div class="pgBlocks ${ph==="guided"?"rows":""}">${x.chords.map((c,i)=>`<div class="pgB" data-i="${i}"><div><b>${esc(c)}</b><span>${esc(x.num[i]||"")}</span></div>${ph==="guided"?`<div class="pgHands">${pgNotes(i)}</div>`:""}</div>`).join("")}</div>
   ${ph==="time"?`<div class="pgBeats">${[...Array(x.beats)].map(()=>"<i></i>").join("")}</div><div class="pgBars">${[...Array(8)].map(()=>"<i></i>").join("")}</div>`:""}
   ${ph==="guided"?"":`<div class="pgHands" id="pgH"></div>`}<p class="pgMsg" id="pgM" role="status"></p>`}
  <div class="pgFoot">${ph==="watch"?"":ph==="time"?`<div class="sBpm"><button id="bDn" aria-label="${E?"Más lento":"Slower"}">−</button><b id="bN">${pg.bpm}</b><button id="bUp" aria-label="${E?"Más rápido":"Faster"}">+</button></div>`:ph==="heart"?`<button class="pill" id="pgHint">${E?"Pista":"Hint"}</button>`:`<button class="pill" id="pgHear">${E?"Oírlo":"Hear it"}</button>`}
-  ${ph==="time"&&phone?"":`<button class="pill" id="pgMidi" title="MIDI">⬇ MIDI</button>`}<button class="pill main pgNx" id="pgN">${ph==="time"?(E?"EMPEZAR":"START"):`${names[next]} ▶`}</button></div></div>`;
- const $=id=>document.getElementById(id);$("pgX").onclick=()=>go("progs");main.querySelectorAll("[data-ph]").forEach(b=>b.onclick=()=>{audio();pg.ph=b.dataset.ph;go("prog")});
+  ${ph==="time"&&phone?"":`<button class="pill" id="pgMidi" title="MIDI">⬇ MIDI</button>`}<button class="pill main pgNx" id="pgN">${ph==="time"?(E?"EMPEZAR":"START"):`${E?"Siguiente":"Next"}: ${names[next]} ▶`}</button></div></div>`;
+ const $=id=>document.getElementById(id);$("pgX").onclick=()=>go("progs");$("pgSkip").onclick=()=>{audio();pgOpen(pgAfter(x).id)};main.querySelectorAll("[data-ph]").forEach(b=>b.onclick=()=>{audio();pg.ph=b.dataset.ph;go("prog")});
  if($("pgMidi"))$("pgMidi").onclick=()=>saveBytes("THEORY 77 - "+x.chords.join(" ").replace(/\//g," over ")+".mid",midiChords(x.v.map(v=>v.l.concat(v.r))));
  if(ph!=="time")$("pgN").onclick=()=>{audio();pg.ph=next;go("prog")};
  if(ph==="watch")return pgVideo(x);
- if(ph==="time"){const set=d=>{pg.bpm=Math.min(140,Math.max(40,pg.bpm+d));$("bN").textContent=pg.bpm;if(pg.run)pgTime()};$("bDn").onclick=()=>set(-5);$("bUp").onclick=()=>set(5);$("pgN").onclick=()=>{audio();if(pg.run){pgStop();go("prog")}else pgTime()};
+ if(ph==="time"){const set=d=>{pg.bpm=Math.min(140,Math.max(40,pg.bpm+d));$("bN").textContent=pg.bpm;if(pg.auto)return go("prog");if(pg.run)pgTime()};$("bDn").onclick=()=>set(-5);$("bUp").onclick=()=>set(5);$("pgN").onclick=()=>{audio();if(pg.run){pgStop();go("prog")}else pgTime()};
   pgSay(E?"Un acorde por compás, dos vueltas. Cuento 4 y entras tú.":"One chord per bar, two laps. I count 4 and you come in.");pgHands(0,false);return}
  pg.run={step:0,hints:0,miss:0};pgStep(ph==="guided");
  if($("pgHint"))$("pgHint").onclick=()=>{if(!pg.run)return;pg.run.hints++;pgLight(pg.run.step,true);pgHands(pg.run.step,true)};
@@ -1196,7 +1199,11 @@ function pgWin(bit,good,msg){const E=lang==="es",x=pg.x,had=pgMask(x.id)&bit;pgS
  const st=main.querySelector(".pgSt");if(st)st.outerHTML=pgStarHtml(x.id);
  pgSay(msg||(good?(bit===1?(E?"¡Bien! Ahora sin luces.":"Good! Now without lights."):(E?"¡De memoria! Ahora a tiempo.":"By heart! Now in time.")):(E?"Hecho. Repítela sin pistas y te llevas la estrella.":"Done. Do it again without hints for the star.")),good?"ok":"");say(document.getElementById("pgM")?.textContent);
  const n=document.getElementById("pgN");if(!n)return;
- if(good&&bit===4){const nx=pgNext(x.s);n.textContent=nx&&nx.id!==x.id?(E?"SIGUIENTE LOOP ▶":"NEXT LOOP ▶"):(E?"MÁS LOOPS ▶":"MORE LOOPS ▶");n.onclick=()=>{if(nx&&nx.id!==x.id)pgOpen(nx.id);else go("progs")}}
+ // s65: it says NEXT and goes on by itself in 4 seconds (your hands are on the keys); REPEAT stops it
+ const rep=document.getElementById("pgHint")||document.getElementById("pgHear");if(rep){rep.textContent=E?"Repetir ↻":"Repeat ↻";rep.onclick=()=>go("prog")}
+ if(good){const nx=bit===4?pgAfter(x):null,to=nx?(E?"progresión":"loop"):bit===1?(E?"De memoria":"By heart"):(E?"A tiempo":"In time"),me=pg;
+  const adv=()=>{if(nx)pgOpen(nx.id);else{me.ph=bit===1?"heart":"time";go("prog")}};let s=4;const show=()=>n.textContent=`${E?"Siguiente":"Next"}: ${to} ▶ ${s}`;show();n.onclick=()=>{audio();adv()};
+  pg.auto=setInterval(()=>{if(pg!==me||view!=="prog"){clearInterval(me.auto);me.auto=0;return}if(--s<=0){clearInterval(me.auto);me.auto=0;adv()}else show()},1000)}
  else if(!good){n.textContent=E?"OTRA VEZ ↻":"AGAIN ↻";n.onclick=()=>go("prog")}n.classList.add("ready")}
 // IN TIME: a 4-beat count in, two laps, one chord per bar. The same rules as ProgRun in Progs.cpp: up to 3/4 of a beat early counts, 3 of 4 pass
 function pgTime(){pgStop();const E=lang==="es",x=pg.x,ac=audio(),spb=60/pg.bpm,B=x.beats,N=8,r=pg.run={t0:ac.currentTime+.15+4*spb,hit:Array(N).fill(0),beat:-5,bar:-9};if(latch)releaseAll();
