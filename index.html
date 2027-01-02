@@ -1335,7 +1335,7 @@ function cfPlay(r,q){audio();cfVoice(r,q,null).forEach(m=>noteOn(m,.6,0,1.3))}
 for(const id of ["octDn","octUp"])document.getElementById(id).addEventListener("click",()=>{if(view==="free"&&CF.on){cfRefresh();cfRender()}});   // the chords move with the keys you see
 
 // ================================================================ s68: ABOUT: share it, get it, who made the pieces, what it keeps
-const T77_URL="https://drainwave99.github.io/theory77/",T77_VER="6.0",T77_DL=/*__DOWNLOADS__*/false;
+const T77_URL="https://drainwave99.github.io/theory77/",T77_VER="6.0",T77_DL=true;
 function aboutShare(){const E=lang==="es",d={title:"THEORY 77",text:E?"Aprende piano y acordes desde cero, tocando:":"Learn piano and chords from zero, by playing:",url:T77_URL};
  if(navigator.share)navigator.share(d).catch(()=>{});else if(navigator.clipboard)navigator.clipboard.writeText(T77_URL).then(()=>toast(E?"Enlace copiado":"Link copied"),()=>toast(T77_URL));else toast(T77_URL)}
 function aboutHtml(){const E=lang==="es",app=!!window.T77Android,inst=!app&&!matchMedia("(display-mode: standalone)").matches;
